@@ -29,7 +29,7 @@ static void sm100_fp8_fp4_mega_moe_inference(
     const int& rank_idx, const int& num_max_tokens_per_rank,
     const int& num_experts_per_rank,
     const int& num_shared_experts,
-    const int& num_tokens, const int& num_topk,
+    const int& num_tokens, const int& num_tokens_for_block_m, const int& num_topk,
     const int& hidden, const int& intermediate_hidden,
     const float& activation_clamp,
     const bool& fast_math,
@@ -42,10 +42,10 @@ static void sm100_fp8_fp4_mega_moe_inference(
     const auto num_sf_ring_tokens = static_cast<int>(l1_acts_sf.size(0));
     const auto shared_intermediate_hidden = intermediate_hidden * num_shared_experts;
 
-    // Heuristics
+    // Heuristics: the tiles follow `num_tokens_for_block_m`, the kernel runs `num_tokens` rows
     const auto config = get_mega_moe_inference_config(
         num_ranks, num_experts, num_experts_per_rank,
-        num_max_tokens_per_rank, num_tokens, num_topk, hidden, intermediate_hidden,
+        num_max_tokens_per_rank, num_tokens_for_block_m, num_topk, hidden, intermediate_hidden,
         num_ring_tokens, num_sf_ring_tokens,
         MmaKind::MXFP8FP4);
 

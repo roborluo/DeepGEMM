@@ -189,13 +189,17 @@ static void fp8_fp4_mega_moe_inference(
     const std::optional<float>& activation_clamp_opt,
     const bool& fast_math,
     const std::optional<torch::Tensor>& rms_weights,
-    const std::optional<float>& rms_eps
+    const std::optional<float>& rms_eps,
+    const std::optional<int>& num_tokens_for_block_m
 ) {
     const auto [l1_weights, l1_weights_sf] = l1_weights_tuple;
     const auto [l2_weights, l2_weights_sf] = l2_weights_tuple;
 
     // Config checks
     const auto num_tokens = static_cast<int>(y.size(0));
+    // One count on all ranks (e.g. the mean tokens per rank) picks the tiles: every rank receives the others' tokens
+    const auto block_m_num_tokens = num_tokens_for_block_m.value_or(num_tokens);
+    DG_HOST_ASSERT(0 <= block_m_num_tokens and block_m_num_tokens <= num_max_tokens_per_rank);
     const auto [rm, rn, rk] = recipe;
     DG_HOST_ASSERT(rm == 1 and rn == 1 and rk == 32);
     DG_HOST_ASSERT(activation == "swiglu");
@@ -301,7 +305,7 @@ static void fp8_fp4_mega_moe_inference(
             rank_idx, num_max_tokens_per_rank,
             num_experts_per_rank,
             num_shared_experts,
-            num_tokens, num_topk,
+            num_tokens, block_m_num_tokens, num_topk,
             hidden, intermediate_hidden,
             activation_clamp, fast_math,
             rms_weights, rms_eps.value_or(0.0f)
@@ -329,10 +333,14 @@ static void bf16_mega_moe_inference(
     const int& num_experts, const int& num_topk,
     const std::string& activation,
     const std::optional<float>& activation_clamp_opt,
-    const bool& fast_math
+    const bool& fast_math,
+    const std::optional<int>& num_tokens_for_block_m
 ) {
     // Config checks
     const auto num_tokens = static_cast<int>(y.size(0));
+    // One count on all ranks (e.g. the mean tokens per rank) picks the tiles: every rank receives the others' tokens
+    const auto block_m_num_tokens = num_tokens_for_block_m.value_or(num_tokens);
+    DG_HOST_ASSERT(0 <= block_m_num_tokens and block_m_num_tokens <= num_max_tokens_per_rank);
     DG_HOST_ASSERT(activation == "swiglu");
     DG_HOST_ASSERT(shared_l1_weights_opt.has_value() == shared_l2_weights_opt.has_value());
 
@@ -411,7 +419,7 @@ static void bf16_mega_moe_inference(
             rank_idx, num_max_tokens_per_rank,
             num_experts_per_rank,
             num_shared_experts,
-            num_tokens, num_topk,
+            num_tokens, block_m_num_tokens, num_topk,
             hidden, intermediate_hidden,
             activation_clamp, fast_math
         );

@@ -145,7 +145,8 @@ def fp8_fp4_mega_moe_inference(
     activation_clamp: Optional[float] = None,
     fast_math: bool = True,
     rms_weights: Optional[torch.Tensor] = None,
-    rms_eps: Optional[float] = None
+    rms_eps: Optional[float] = None,
+    num_tokens_for_block_m: Optional[int] = None
 ) -> None:
     """Run fused Mega MoE inference with optional RMSNorm.
 
@@ -155,6 +156,12 @@ def fp8_fp4_mega_moe_inference(
     combine accumulator directly (both compute RMSNorm in FP32). Without
     RMSNorm, ``rms_eps`` is ignored and FP32 ``y`` writes the FP32 combine
     accumulator directly.
+
+    ``num_tokens_for_block_m`` (default: this rank's tokens) picks the tiles.
+    A rank receives the tokens of every rank, so with uneven token counts
+    (e.g. data-parallel attention) pass one value on all ranks, such as the
+    mean tokens per rank, and lay out the shared expert's input SF with
+    ``get_block_m_for_mega_moe_inference`` of that value.
     """
     _C.fp8_fp4_mega_moe_inference(
         y,
@@ -167,7 +174,8 @@ def fp8_fp4_mega_moe_inference(
         sym_buffer.num_experts, sym_buffer.num_topk,
         recipe,
         activation, activation_clamp,
-        fast_math, rms_weights, rms_eps
+        fast_math, rms_weights, rms_eps,
+        num_tokens_for_block_m
     )
 
 
@@ -181,8 +189,10 @@ def bf16_mega_moe_inference(
     cumulative_local_expert_recv_stats: Optional[torch.Tensor] = None,
     activation: str = 'swiglu',
     activation_clamp: Optional[float] = None,
-    fast_math: bool = True
+    fast_math: bool = True,
+    num_tokens_for_block_m: Optional[int] = None
 ) -> None:
+    """``num_tokens_for_block_m``: see ``fp8_fp4_mega_moe_inference``."""
     _C.bf16_mega_moe_inference(
         y,
         l1_weights,
@@ -197,5 +207,6 @@ def bf16_mega_moe_inference(
         sym_buffer.num_experts,
         sym_buffer.num_topk,
         activation, activation_clamp,
-        fast_math
+        fast_math,
+        num_tokens_for_block_m
     )
